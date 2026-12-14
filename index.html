@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talent Market Scout: a project showcase</title>
+<meta name="description" content="A human-in-the-loop AI agent that turns a hiring request into a short, evidence-backed talent market brief.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2322c55e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="pw">
+    <div class="brand"><i></i>Talent Market Scout</div>
+    <nav aria-label="Page sections">
+      <a href="#demo">Demo</a><a href="#how">How it works</a><a href="#brief">The brief</a><a href="#video">Video</a><a href="#run">Run it</a><a href="#limits">Limits</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero pw" id="demo">
+  <h1>Ask for a hiring market. It asks back, then shows its evidence.</h1>
+  <p class="lede">Give it a role and a place. It pauses to ask what it needs, reads job postings, and writes a short brief with the numbers behind every claim.</p>
+
+  <div class="demo demo-window">
+    <div class="appbar"><div class="wrap bar"><div class="logo"><i></i>Talent Market Scout</div><button id="d-again" hidden>New brief</button></div></div>
+    <div class="appmain wrap">
+      <h2 class="apph">Market brief for a hiring request</h2>
+      <p class="muted">Enter a role and a place. The agent asks only what it needs, reads real postings, and writes a brief you can hand to a client.</p>
+
+      <ol class="track" id="d-track" aria-label="Agent progress"></ol>
+      <p class="hint muted" id="d-hint" role="status" aria-live="polite"></p>
+
+      <section class="card" id="d-start">
+        <label for="d-req">Hiring request</label>
+        <textarea id="d-req" rows="2" maxlength="500" placeholder="For example: Data Analyst, Bangalore">Engineer, Texas</textarea>
+        <div class="row">
+          <button class="primary" id="d-go">Run scout</button>
+          <span class="muted">Try:</span>
+          <button class="chip ex" data-ex="Data Analyst, Bangalore">Data Analyst, Bangalore</button>
+          <button class="chip ex" data-ex="Engineer, Texas">Engineer, Texas</button>
+        </div>
+        <p class="muted note">Demo plays one of two sample runs.</p>
+      </section>
+
+      <section class="card" id="d-ask" hidden>
+        <h2>Before I search, I need to know:</h2>
+        <div id="d-qs"></div>
+        <button class="primary" id="d-resume">Continue</button>
+      </section>
+
+      <section class="card err" id="d-fail" hidden><h2>The run stopped</h2><p id="d-failmsg"></p><button id="d-retry">Start again</button></section>
+
+      <section id="d-out" hidden></section>
+    </div>
+  </div>
+  <p class="cap">Scripted demo with sample data. The real app runs live against Adzuna and an LLM.</p>
+</section>
+
+<section class="sec pw" id="how">
+  <h2>One graph, two decisions, one human pause</h2>
+  <p class="intro">Built with Python, LangGraph, LangChain, FastAPI and Pydantic. The LLM is DeepSeek V4 Flash through Gonka Broker (OpenAI-compatible API). Jobs data comes from the Adzuna jobs API.</p>
+
+  <ol class="route" id="route">
+    <li><span class="rn"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>
+      <h3>Intake</h3><p>Reads the request into a typed state: role, location, seniority, remote, currency.</p></li>
+    <li class="pause"><span class="rn"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>
+      <h3>Clarify</h3><p>Decision 1: is the request clear? If not, the graph pauses and asks 1 to 3 questions.</p>
+      <span class="tag dark"><svg viewBox="0 0 16 16"><path d="M5 3v10M11 3v10"/></svg>Decision 1 · human pause</span></li>
+    <li><span class="rn"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>
+      <h3>Plan</h3><p>Title variants, country, location, date window.</p></li>
+    <li><span class="rn"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>
+      <h3>Fetch</h3><p>The model calls the search tool and picks the arguments. Decision 2: enough postings? If not, broaden and fetch again.</p>
+      <span class="tag"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></svg>Decision 2 · loop, max 2</span></li>
+    <li><span class="rn"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>
+      <h3>Analyse</h3><p>Postings go in batches of 50, analysed in parallel.</p>
+      <span class="tag"><svg viewBox="0 0 16 16"><path d="M2 4h5l3 4-3 4H2M10 8h4"/></svg>Parallel batches</span></li>
+    <li><span class="rn"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></span>
+      <h3>Brief</h3><p>Written as strict JSON schema. Output: JSON and Markdown.</p></li>
+  </ol>
+
+  <div class="pts">
+    <div class="pt"><h3>Pause and resume</h3><p>When a request is vague, the graph calls <code>interrupt()</code> and asks 1 to 3 targeted questions. A <code>MemorySaver</code> checkpointer keeps the paused run. The answers come back through <code>Command(resume=...)</code> on the same thread. "Engineer" could be software, civil or mechanical. "Texas" could be the whole state or one city.</p></div>
+    <div class="pt"><h3>Tool calling</h3><p>Fetch is a LangChain <code>@tool</code> named <code>search_postings</code>, backed by Adzuna. The model chooses the arguments, and results are deduplicated. If too few postings come back, the search broadens (longer window, synonyms, wider place), at most twice. Then the run continues with what it has and says so in the brief.</p></div>
+    <div class="pt"><h3>Parallel batches</h3><p>Postings are split into batches of 50 and analysed in parallel with LangGraph <code>Send</code>. The LLM tags each posting: relevant or not, and its skills.</p></div>
+    <div class="pt"><h3>Structured output</h3><p>The brief is written through Pydantic models as strict JSON schema, not parsed from free text. A failed batch, a failed brief writer or a jobs-API error becomes a line in the run notes. It does not crash the run.</p></div>
+  </div>
+</section>
+
+<div class="white">
+<section class="sec pw" id="brief">
+  <h2>How to read the brief</h2>
+  <p class="intro">Numbers come from code, not the LLM. Code works out the salary median and middle 50%, the share of postings that disclose pay, skill counts and postings per employer. The LLM only writes the words.</p>
+  <div class="bgrid">
+    <div>
+      <h3>Confidence tags</h3>
+      <ul class="scale demo">
+        <li><span class="chip conf High">High confidence</span><span>30 or more postings. For pay, 25% or more of postings also disclose pay.</span></li>
+        <li><span class="chip conf Medium">Medium confidence</span><span>10 to 29 postings.</span></li>
+        <li><span class="chip conf Low">Low confidence</span><span>Under 10 postings.</span></li>
+      </ul>
+      <p class="muted">Code sets the tag from the number of postings behind the insight. At 30, a median is stable against a few outliers. Under 10, one odd posting moves it.</p>
+      <h3>Hiring outlook</h3>
+      <div class="demo outlook"><span class="badge Favourable">Favourable</span><span class="badge">Competitive</span><span class="badge Hard">Hard to fill</span></div>
+      <p class="muted">Exactly one of the three, with a one-line reason.</p>
+      <h3>Pay honesty</h3>
+      <p class="muted">Only posted salary ranges count. Adzuna's own estimates are excluded. Hourly pay is turned into yearly pay. Skills are counted once per posting, and spellings like "Postgres" and "PostgreSQL" are merged.</p>
+    </div>
+    <div>
+      <h3>One insight from the demo brief</h3>
+      <div class="demo sample">
+        <ul class="ins"><li>
+          <div><span class="mk" aria-hidden="true">1</span><b>pay</b><span class="chip conf Medium">Medium confidence</span><span class="mk" aria-hidden="true" style="margin:0 0 0 8px">2</span></div>
+          <p>The middle half of posted pay is $98,000 to $131,000, with a median of $112,500. Only 27% of postings show pay.</p>
+          <span class="n">Based on 24 postings</span> <span class="mk" aria-hidden="true">3</span>
+        </li></ul>
+      </div>
+      <ol class="notes">
+        <li><span class="mk" aria-hidden="true">1</span><span>The topic. This insight is about pay.</span></li>
+        <li><span class="mk" aria-hidden="true">2</span><span>The chip. Only 24 postings show pay, which is in the 10 to 29 range, so code tags it Medium.</span></li>
+        <li><span class="mk" aria-hidden="true">3</span><span>The count. This is the number of postings behind the claim. It is the base for the tag.</span></li>
+      </ol>
+      <p class="muted" style="margin-top:14px">The run notes list the questions asked and the answers given, the postings fetched and analysed, and every assumption.</p>
+    </div>
+  </div>
+</section>
+</div>
+
+<section class="sec pw" id="video">
+  <h2>See it run</h2>
+  <figure class="shot" id="shot"><img src="assets/demo.webp" alt="Screen recording of the real Talent Market Scout app: a request is entered, the route fills green, and the brief appears." loading="lazy" decoding="async"></figure>
+  <p class="shotcap">A real recording of the app, not the scripted demo above.</p>
+</section>
+
+<div class="band">
+<section class="sec pw" id="run">
+  <h2>Run it</h2>
+  <p class="intro">Five commands. The 101 automated tests run offline and need no keys.</p>
+  <div class="cmds">
+    <p>Install the dependencies</p>
+    <div class="cmd"><code>uv sync</code><button class="copy" data-copy="uv sync">Copy</button></div>
+    <p>Create the settings file</p>
+    <div class="cmd"><code>cp .env.example .env</code><button class="copy" data-copy="cp .env.example .env">Copy</button></div>
+    <p>Start the web app</p>
+    <div class="cmd"><code>uv run uvicorn talent_market.scout.web:app --port 8000</code><button class="copy" data-copy="uv run uvicorn talent_market.scout.web:app --port 8000">Copy</button></div>
+    <p>Run one request in the terminal</p>
+    <div class="cmd"><code>uv run python -m talent_market.scout.cli "engineer in Texas"</code><button class="copy" data-copy="uv run python -m talent_market.scout.cli &quot;engineer in Texas&quot;">Copy</button></div>
+    <p>Run the tests</p>
+    <div class="cmd"><code>uv run pytest</code><button class="copy" data-copy="uv run pytest">Copy</button></div>
+  </div>
+  <p class="keys">Keys needed in <code>.env</code>: <code>GONKA_API_KEY</code> <code>ADZUNA_APP_ID</code> <code>ADZUNA_APP_KEY</code></p>
+</section>
+</div>
+
+<section class="sec pw" id="limits">
+  <h2>Known limits</h2>
+  <ul class="limits">
+    <li><b>Slow on the free plan.</b> The free Adzuna plan allows about 5 calls a minute, so a run searches few titles and waits on rate limits. A run can take a few minutes.</li>
+    <li><b>"Enough" counts fetched postings.</b> The check counts fetched postings, not relevant ones.</li>
+    <li><b>No currency conversion.</b> Pay is shown in the local currency.</li>
+    <li><b>Paused runs live in memory.</b> They are lost on restart, and the web app must run as one process.</li>
+    <li><b>One data source.</b> Adzuna is the only source, and its postings are a sample of the market, not all of it.</li>
+  </ul>
+</section>
+</main>
+
+<footer><div class="pw">Talent Market Scout, a project.</div></footer>
+<script src="demo-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
